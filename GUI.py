@@ -1,9 +1,16 @@
-# GUI.py
 import pygame
 import time
 pygame.font.init()
 
+# 🎨 Colors
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+GREY = (200, 200, 200)
+LIGHT_BLUE = (173, 216, 230)
+RED = (255, 0, 0)
+BLUE = (0, 0, 128)
 
+# 🧮 Sudoku Board Class
 class Grid:
     board = [
         [7, 8, 0, 4, 0, 0, 1, 2, 0],
@@ -17,27 +24,29 @@ class Grid:
         [0, 4, 9, 2, 0, 6, 0, 0, 7]
     ]
 
-    def __init__(self, rows, cols, width, height, win):
+    def __init__(self, rows, cols, width, height, win, offset_y):
         self.rows = rows
         self.cols = cols
-        self.cubes = [[Cube(self.board[i][j], i, j, width, height) for j in range(cols)] for i in range(rows)]
+        self.cubes = [[Cube(self.board[i][j], i, j, width, height)
+                       for j in range(cols)] for i in range(rows)]
         self.width = width
         self.height = height
         self.model = None
         self.update_model()
         self.selected = None
         self.win = win
+        self.offset_y = offset_y
 
     def update_model(self):
-        self.model = [[self.cubes[i][j].value for j in range(self.cols)] for i in range(self.rows)]
+        self.model = [[self.cubes[i][j].value for j in range(self.cols)]
+                      for i in range(self.rows)]
 
     def place(self, val):
         row, col = self.selected
         if self.cubes[row][col].value == 0:
             self.cubes[row][col].set(val)
             self.update_model()
-
-            if valid(self.model, val, (row,col)) and self.solve():
+            if valid(self.model, val, (row, col)) and self.solve():
                 return True
             else:
                 self.cubes[row][col].set(0)
@@ -50,27 +59,20 @@ class Grid:
         self.cubes[row][col].set_temp(val)
 
     def draw(self):
-        # Draw Grid Lines
         gap = self.width / 9
-        for i in range(self.rows+1):
-            if i % 3 == 0 and i != 0:
-                thick = 4
-            else:
-                thick = 1
-            pygame.draw.line(self.win, (0,0,0), (0, i*gap), (self.width, i*gap), thick)
-            pygame.draw.line(self.win, (0, 0, 0), (i * gap, 0), (i * gap, self.height), thick)
+        for i in range(self.rows + 1):
+            thick = 4 if i % 3 == 0 else 1
+            pygame.draw.line(self.win, BLACK, (0, i * gap + self.offset_y), (self.width, i * gap + self.offset_y), thick)
+            pygame.draw.line(self.win, BLACK, (i * gap, self.offset_y), (i * gap, self.height + self.offset_y), thick)
 
-        # Draw Cubes
         for i in range(self.rows):
             for j in range(self.cols):
-                self.cubes[i][j].draw(self.win)
+                self.cubes[i][j].draw(self.win, self.offset_y)
 
     def select(self, row, col):
-        # Reset all other
         for i in range(self.rows):
             for j in range(self.cols):
                 self.cubes[i][j].selected = False
-
         self.cubes[row][col].selected = True
         self.selected = (row, col)
 
@@ -80,77 +82,28 @@ class Grid:
             self.cubes[row][col].set_temp(0)
 
     def click(self, pos):
-        """
-        :param: pos
-        :return: (row, col)
-        """
-        if pos[0] < self.width and pos[1] < self.height:
+        if pos[0] < self.width and self.offset_y < pos[1] < self.height + self.offset_y:
             gap = self.width / 9
             x = pos[0] // gap
-            y = pos[1] // gap
-            return (int(y),int(x))
-        else:
-            return None
-
-    def is_finished(self):
-        for i in range(self.rows):
-            for j in range(self.cols):
-                if self.cubes[i][j].value == 0:
-                    return False
-        return True
+            y = (pos[1] - self.offset_y) // gap
+            return int(y), int(x)
+        return None
 
     def solve(self):
         find = find_empty(self.model)
         if not find:
             return True
-        else:
-            row, col = find
-
+        row, col = find
         for i in range(1, 10):
             if valid(self.model, i, (row, col)):
                 self.model[row][col] = i
-
                 if self.solve():
                     return True
-
                 self.model[row][col] = 0
-
-        return False
-
-    def solve_gui(self):
-        self.update_model()
-        find = find_empty(self.model)
-        if not find:
-            return True
-        else:
-            row, col = find
-
-        for i in range(1, 10):
-            if valid(self.model, i, (row, col)):
-                self.model[row][col] = i
-                self.cubes[row][col].set(i)
-                self.cubes[row][col].draw_change(self.win, True)
-                self.update_model()
-                pygame.display.update()
-                pygame.time.delay(100)
-
-                if self.solve_gui():
-                    return True
-
-                self.model[row][col] = 0
-                self.cubes[row][col].set(0)
-                self.update_model()
-                self.cubes[row][col].draw_change(self.win, False)
-                pygame.display.update()
-                pygame.time.delay(100)
-
         return False
 
 
 class Cube:
-    rows = 9
-    cols = 9
-
     def __init__(self, value, row, col, width, height):
         self.value = value
         self.temp = 0
@@ -160,38 +113,21 @@ class Cube:
         self.height = height
         self.selected = False
 
-    def draw(self, win):
-        fnt = pygame.font.SysFont("comicsans", 40)
-
+    def draw(self, win, offset_y):
+        fnt = pygame.font.SysFont("comicsans", 30)
         gap = self.width / 9
         x = self.col * gap
-        y = self.row * gap
-
+        y = self.row * gap + offset_y
         if self.temp != 0 and self.value == 0:
-            text = fnt.render(str(self.temp), 1, (128,128,128))
-            win.blit(text, (x+5, y+5))
-        elif not(self.value == 0):
-            text = fnt.render(str(self.value), 1, (0, 0, 0))
-            win.blit(text, (x + (gap/2 - text.get_width()/2), y + (gap/2 - text.get_height()/2)))
+            text = fnt.render(str(self.temp), True, GREY)
+            win.blit(text, (x + 10, y + 10))
+        elif self.value != 0:
+            text = fnt.render(str(self.value), True, BLACK)
+            win.blit(text, (x + (gap / 2 - text.get_width() / 2),
+                            y + (gap / 2 - text.get_height() / 2)))
 
         if self.selected:
-            pygame.draw.rect(win, (255,0,0), (x,y, gap ,gap), 3)
-
-    def draw_change(self, win, g=True):
-        fnt = pygame.font.SysFont("comicsans", 40)
-
-        gap = self.width / 9
-        x = self.col * gap
-        y = self.row * gap
-
-        pygame.draw.rect(win, (255, 255, 255), (x, y, gap, gap), 0)
-
-        text = fnt.render(str(self.value), 1, (0, 0, 0))
-        win.blit(text, (x + (gap / 2 - text.get_width() / 2), y + (gap / 2 - text.get_height() / 2)))
-        if g:
-            pygame.draw.rect(win, (0, 255, 0), (x, y, gap, gap), 3)
-        else:
-            pygame.draw.rect(win, (255, 0, 0), (x, y, gap, gap), 3)
+            pygame.draw.rect(win, LIGHT_BLUE, (x, y, gap, gap), 3)
 
     def set(self, val):
         self.value = val
@@ -204,141 +140,109 @@ def find_empty(bo):
     for i in range(len(bo)):
         for j in range(len(bo[0])):
             if bo[i][j] == 0:
-                return (i, j)  # row, col
-
+                return i, j
     return None
 
 
 def valid(bo, num, pos):
-    # Check row
     for i in range(len(bo[0])):
         if bo[pos[0]][i] == num and pos[1] != i:
             return False
-
-    # Check column
     for i in range(len(bo)):
         if bo[i][pos[1]] == num and pos[0] != i:
             return False
-
-    # Check box
     box_x = pos[1] // 3
     box_y = pos[0] // 3
-
-    for i in range(box_y*3, box_y*3 + 3):
-        for j in range(box_x * 3, box_x*3 + 3):
-            if bo[i][j] == num and (i,j) != pos:
+    for i in range(box_y * 3, box_y * 3 + 3):
+        for j in range(box_x * 3, box_x * 3 + 3):
+            if bo[i][j] == num and (i, j) != pos:
                 return False
-
     return True
 
 
-def redraw_window(win, board, time, strikes):
-    win.fill((255,255,255))
-    # Draw time
-    fnt = pygame.font.SysFont("comicsans", 40)
-    text = fnt.render("Time: " + format_time(time), 1, (0,0,0))
-    win.blit(text, (540 - 160, 560))
-    # Draw Strikes
-    text = fnt.render("X " * strikes, 1, (255, 0, 0))
-    win.blit(text, (20, 560))
-    # Draw grid and board
+def format_time(secs):
+    sec = secs % 60
+    minute = secs // 60
+    return f"{minute:02}:{sec:02}"
+
+
+def redraw_window(win, board, time_elapsed, strikes, exit_button_rect):
+    win.fill(WHITE)
+    fnt = pygame.font.SysFont("comicsans", 25)
+    title_font = pygame.font.SysFont("comicsans", 40, bold=True)
+    title_text = title_font.render("Sudoku Solver", True, BLUE)
+    win.blit(title_text, (board.width / 2 - title_text.get_width() / 2, 10))
+
     board.draw()
 
+    # Timer and mistakes
+    text = fnt.render("Time: " + format_time(time_elapsed), True, BLACK)
+    win.blit(text, (20, board.height + board.offset_y + 15))
+    text = fnt.render("Mistakes: " + "X " * strikes, True, RED)
+    win.blit(text, (300, board.height + board.offset_y + 15))
 
-def format_time(secs):
-    sec = secs%60
-    minute = secs//60
-    hour = minute//60
-
-    mat = " " + str(minute) + ":" + str(sec)
-    return mat
+    # Exit button
+    pygame.draw.rect(win, RED, exit_button_rect, border_radius=10)
+    exit_text = fnt.render("Exit", True, WHITE)
+    win.blit(exit_text, (exit_button_rect.centerx - exit_text.get_width()/2,
+                         exit_button_rect.centery - exit_text.get_height()/2))
 
 
 def main():
-    win = pygame.display.set_mode((540,600))
-    pygame.display.set_caption("Sudoku")
-    board = Grid(9, 9, 540, 540, win)
+    WIDTH, HEIGHT = 550, 720  # Increased height slightly
+    BOARD_SIZE = 500
+    TOP_OFFSET = 70  # Space for title
+    win = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Sudoku Solver")
+
+    board = Grid(9, 9, BOARD_SIZE, BOARD_SIZE, win, TOP_OFFSET)
     key = None
     run = True
     start = time.time()
     strikes = 0
+
+    # Exit button position (clearly visible)
+    exit_button_rect = pygame.Rect(WIDTH/2 - 60, HEIGHT - 70, 120, 40)
+
     while run:
-
         play_time = round(time.time() - start)
-
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 run = False
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_1:
-                    key = 1
-                if event.key == pygame.K_2:
-                    key = 2
-                if event.key == pygame.K_3:
-                    key = 3
-                if event.key == pygame.K_4:
-                    key = 4
-                if event.key == pygame.K_5:
-                    key = 5
-                if event.key == pygame.K_6:
-                    key = 6
-                if event.key == pygame.K_7:
-                    key = 7
-                if event.key == pygame.K_8:
-                    key = 8
-                if event.key == pygame.K_9:
-                    key = 9
-                if event.key == pygame.K_KP1:
-                    key = 1
-                if event.key == pygame.K_KP2:
-                    key = 2
-                if event.key == pygame.K_KP3:
-                    key = 3
-                if event.key == pygame.K_KP4:
-                    key = 4
-                if event.key == pygame.K_KP5:
-                    key = 5
-                if event.key == pygame.K_KP6:
-                    key = 6
-                if event.key == pygame.K_KP7:
-                    key = 7
-                if event.key == pygame.K_KP8:
-                    key = 8
-                if event.key == pygame.K_KP9:
-                    key = 9
-                if event.key == pygame.K_DELETE:
-                    board.clear()
-                    key = None
-
-                if event.key == pygame.K_SPACE:
-                    board.solve_gui()
-
-                if event.key == pygame.K_RETURN:
-                    i, j = board.selected
-                    if board.cubes[i][j].temp != 0:
-                        if board.place(board.cubes[i][j].temp):
-                            print("Success")
-                        else:
-                            print("Wrong")
-                            strikes += 1
-                        key = None
-
-                        if board.is_finished():
-                            print("Game over")
 
             if event.type == pygame.MOUSEBUTTONDOWN:
                 pos = pygame.mouse.get_pos()
-                clicked = board.click(pos)
-                if clicked:
-                    board.select(clicked[0], clicked[1])
-                    key = None
+                if exit_button_rect.collidepoint(pos):
+                    run = False  # Exit when button clicked
+                else:
+                    clicked = board.click(pos)
+                    if clicked:
+                        board.select(clicked[0], clicked[1])
+                        key = None
 
-        if board.selected and key != None:
+            if event.type == pygame.KEYDOWN:
+                if pygame.K_1 <= event.key <= pygame.K_9:
+                    key = event.key - pygame.K_0
+                if event.key == pygame.K_DELETE:
+                    board.clear()
+                    key = None
+                if event.key == pygame.K_RETURN and board.selected:
+                    i, j = board.selected
+                    if board.cubes[i][j].temp != 0:
+                        if board.place(board.cubes[i][j].temp):
+                            pass
+                        else:
+                            strikes += 1
+                        key = None
+
+        if board.selected and key is not None:
             board.sketch(key)
 
-        redraw_window(win, board, play_time, strikes)
+        redraw_window(win, board, play_time, strikes, exit_button_rect)
         pygame.display.update()
 
+    pygame.quit()
 
-main()
-pygame.quit()
+
+if __name__ == "__main__":
+    main()
